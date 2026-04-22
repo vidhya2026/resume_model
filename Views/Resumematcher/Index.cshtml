@@ -1,0 +1,1023 @@
+﻿@model resume_model.Models.ResumeMatcherViewModel
+@{
+    ViewData["Title"] = "Resume Matcher";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Resume Matcher</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f4f5f7; color: #24292e; font-size: 14px; line-height: 1.55;
+        }
+
+        .topbar {
+            background: #fff; border-bottom: 1px solid #d1d5da;
+            padding: 0 28px; height: 52px;
+            display: flex; align-items: center; gap: 10px;
+            position: sticky; top: 0; z-index: 50;
+        }
+        .topbar-logo {
+            width: 26px; height: 26px; background: #0366d6; border-radius: 5px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 700; color: #fff;
+        }
+        .topbar h1 { font-size: 15px; font-weight: 600; }
+        .topbar-right {
+            margin-left: auto; font-size: 12px; color: #6a737d;
+            background: #f6f8fa; border: 1px solid #d1d5da;
+            padding: 3px 10px; border-radius: 4px;
+        }
+
+        /* ── TWO-PANEL LAYOUT ─────────────────────────────────────────── */
+        .split-wrap {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 0;
+            min-height: calc(100vh - 52px);
+        }
+
+        /* LEFT PANEL */
+        .left-panel {
+            background: #fff;
+            border-right: 1px solid #d1d5da;
+            display: flex;
+            flex-direction: column;
+            height: calc(100vh - 52px);
+            position: sticky;
+            top: 52px;
+            overflow: hidden;
+        }
+        .left-panel-hd {
+            padding: 14px 16px 10px;
+            border-bottom: 1px solid #e1e4e8;
+            flex-shrink: 0;
+        }
+        .left-panel-hd h2 {
+            font-size: 13px; font-weight: 700; color: #24292e;
+            display: flex; align-items: center; gap: 6px;
+        }
+        .left-panel-hd p { font-size: 11px; color: #6a737d; margin-top: 4px; }
+        .db-search {
+            padding: 10px 12px; flex-shrink: 0;
+            border-bottom: 1px solid #e1e4e8;
+        }
+        .db-search input {
+            width: 100%; border: 1px solid #d1d5da; border-radius: 4px;
+            padding: 6px 10px; font-size: 12px; color: #24292e; background: #fafbfc;
+        }
+        .db-search input:focus { outline: none; border-color: #0366d6; background: #fff; }
+
+        .db-list {
+            flex: 1; overflow-y: auto; padding: 8px;
+        }
+        .db-list::-webkit-scrollbar { width: 5px; }
+        .db-list::-webkit-scrollbar-thumb { background: #d1d5da; border-radius: 3px; }
+
+        .db-card {
+            border: 1px solid #e1e4e8; border-radius: 6px;
+            padding: 10px 12px; margin-bottom: 6px;
+            background: #fafbfc; cursor: grab;
+            transition: border-color .15s, background .15s, box-shadow .15s;
+            user-select: none;
+        }
+        .db-card:hover { border-color: #0366d6; background: #f0f7ff; box-shadow: 0 1px 4px rgba(3,102,214,.1); }
+        .db-card.dragging { opacity: .45; border-color: #0366d6; }
+        .db-card-name { font-size: 12.5px; font-weight: 600; color: #24292e; }
+        .db-card-file {
+            font-size: 10.5px; color: #6a737d; font-family: monospace;
+            margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .db-card-meta { font-size: 10px; color: #9ca3af; margin-top: 3px; }
+        .db-card-drag-hint {
+            font-size: 9.5px; color: #0366d6; margin-top: 5px;
+            display: flex; align-items: center; gap: 3px; opacity: .7;
+        }
+        .db-empty {
+            text-align: center; padding: 40px 20px;
+            color: #9ca3af; font-size: 12px;
+        }
+        .db-empty-icon { font-size: 32px; margin-bottom: 8px; }
+
+        /* RIGHT PANEL */
+        .right-panel { padding: 24px 28px 60px; overflow-y: auto; }
+
+        .card { background: #fff; border: 1px solid #d1d5da; border-radius: 6px; margin-bottom: 16px; }
+        .card-title { padding: 12px 16px; border-bottom: 1px solid #e1e4e8; font-size: 13px; font-weight: 600; }
+        .card-body { padding: 18px 16px; }
+
+        .form-label { font-size: 12px; font-weight: 600; display: block; margin-bottom: 5px; }
+        .req { color: #cb2431; }
+        .form-row { display: grid; grid-template-columns: 1fr 300px; gap: 18px; margin-bottom: 14px; }
+
+        textarea {
+            width: 100%; border: 1px solid #d1d5da; border-radius: 4px;
+            padding: 8px 10px; font-size: 13.5px; font-family: inherit;
+            resize: vertical; color: #24292e; background: #fff;
+        }
+        textarea:focus { outline: none; border-color: #0366d6; box-shadow: 0 0 0 2px rgba(3,102,214,.15); }
+
+        input[type="number"] {
+            border: 1px solid #d1d5da; border-radius: 4px; padding: 7px 9px;
+            font-size: 13px; font-family: inherit; color: #24292e; width: 80px; background: #fff;
+        }
+        input[type="number"]:focus { outline: none; border-color: #0366d6; }
+
+        .hint { font-size: 11px; color: #6a737d; margin-top: 4px; line-height: 1.5; }
+
+        /* ── FILE ZONE (drop target) ──────────────────────────────────── */
+        .file-zone {
+            border: 2px dashed #c8d1da; border-radius: 6px;
+            padding: 20px 12px; text-align: center; cursor: pointer;
+            position: relative; background: #fafbfc;
+            transition: border-color .15s, background .15s;
+            min-height: 110px;
+        }
+        .file-zone:hover,
+        .file-zone.drag-over { border-color: #0366d6; background: #f0f7ff; }
+        .file-zone.drag-over { border-style: solid; box-shadow: 0 0 0 3px rgba(3,102,214,.12); }
+        .file-zone input[type="file"] {
+            position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+        }
+        .file-zone-icon { font-size: 26px; margin-bottom: 6px; }
+        .file-zone-text { font-size: 12px; color: #6a737d; }
+        .file-zone-text strong { color: #0366d6; }
+        .file-zone-sub { font-size: 10.5px; color: #9ca3af; margin-top: 3px; }
+        .file-chips { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+        .file-chip {
+            font-size: 11px; background: #dbeafe; color: #1d4ed8;
+            border-radius: 4px; padding: 3px 8px;
+            display: inline-flex; align-items: center; gap: 4px;
+        }
+        .file-chip-remove {
+            cursor: pointer; color: #1d4ed8; font-size: 12px; line-height: 1;
+            border: none; background: none; padding: 0;
+        }
+        .file-chip-remove:hover { color: #cb2431; }
+
+        /* DB badge on chip */
+        .file-chip.db-chip { background: #dcffe4; color: #22863a; }
+
+        .btn-primary {
+            background: #0366d6; color: #fff; border: none; border-radius: 4px;
+            padding: 9px 20px; font-size: 13px; font-weight: 600; font-family: inherit;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn-primary:hover { background: #0256ba; }
+        .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+
+        .btn-ghost {
+            background: #fff; border: 1px solid #d1d5da; border-radius: 4px;
+            padding: 5px 12px; font-size: 12px; font-weight: 600;
+            font-family: inherit; color: #24292e; cursor: pointer;
+        }
+        .btn-ghost:hover { background: #f6f8fa; }
+
+        .ib {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 28px; height: 28px; border: 1px solid #d1d5da;
+            border-radius: 4px; background: #fff; color: #6a737d;
+            text-decoration: none; cursor: pointer; font-size: 12px;
+            transition: border-color .15s, color .15s;
+        }
+        .ib:hover           { border-color: #0366d6; color: #0366d6; background: #f0f7ff; }
+        .ib.dl:hover        { border-color: #22863a; color: #22863a; background: #f0fff4; }
+        .ib.lk:hover        { border-color: #6f42c1; color: #6f42c1; background: #f5f0ff; }
+        .ib.cp:hover        { border-color: #b08800; color: #b08800; background: #fffbdd; }
+
+        .alert-err {
+            background: #ffeef0; border: 1px solid #ffc5cb; border-radius: 4px;
+            padding: 10px 14px; color: #cb2431; font-size: 13px; margin-bottom: 14px;
+        }
+
+        .summary-strip { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+        .s-tile {
+            background: #fff; border: 1px solid #d1d5da; border-radius: 6px;
+            padding: 12px 18px; text-align: center; min-width: 88px; flex: 1;
+        }
+        .sv { font-size: 26px; font-weight: 700; }
+        .sl { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; color: #6a737d; font-weight: 600; margin-top: 2px; }
+        .t-total .sv { color: #24292e; } .t-match .sv { color: #22863a; }
+        .t-no    .sv { color: #cb2431; } .t-near  .sv { color: #b08800; }
+        .t-mis   .sv { color: #6f42c1; }
+
+        .filter-bar {
+            background: #fff; border: 1px solid #d1d5da; border-radius: 6px;
+            padding: 10px 14px; display: flex; gap: 12px; flex-wrap: wrap;
+            align-items: flex-end; margin-bottom: 12px;
+        }
+        .fg { display: flex; flex-direction: column; gap: 3px; }
+        .fg label { font-size: 10px; font-weight: 600; color: #6a737d; text-transform: uppercase; letter-spacing: .4px; }
+        .fg select, .fg input[type="text"], .fg input[type="number"] {
+            border: 1px solid #d1d5da; border-radius: 4px; padding: 5px 8px;
+            font-size: 12.5px; font-family: inherit; color: #24292e;
+            background: #fff; min-width: 100px;
+        }
+        .fg select:focus, .fg input:focus { outline: none; border-color: #0366d6; }
+
+        .table-wrap { background: #fff; border: 1px solid #d1d5da; border-radius: 6px; overflow-x: auto; overflow-y: visible; -webkit-overflow-scrolling: touch; }
+        table.rt { width: 100%;min-width: 900px; border-collapse: collapse; font-size: 13px; }
+        table.rt thead th {
+            background: #f6f8fa; padding: 9px 12px;
+            font-size: 11px; font-weight: 600; text-transform: uppercase;
+            letter-spacing: .4px; color: #6a737d; text-align: left;
+            border-bottom: 1px solid #d1d5da; white-space: nowrap;
+        }
+        table.rt tbody tr { border-bottom: 1px solid #eaecef; }
+        table.rt tbody tr:last-child { border-bottom: none; }
+        table.rt tbody tr.main-row:hover { background: #f6f8fa; }
+        table.rt tbody tr.row-sel { background: #f0f7ff; }
+        table.rt td { padding: 10px 12px; vertical-align: middle; }
+        .td-file { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #6a737d; font-family: monospace; }
+        .td-name { font-weight: 600; color: #24292e; }
+        .td-score { font-weight: 700; font-size: 13px; font-family: monospace; }
+
+        .pill {
+            display: inline-block; font-size: 11px; font-weight: 600;
+            padding: 2px 8px; border-radius: 12px;
+            text-transform: uppercase; letter-spacing: .3px; white-space: nowrap;
+        }
+        .p-match { background: #dcffe4; color: #22863a; border: 1px solid #a2ddb8; }
+        .p-no    { background: #ffeef0; color: #cb2431; border: 1px solid #ffc5cb; }
+        .p-near  { background: #fff8c5; color: #735c0f; border: 1px solid #e6d06b; }
+        .p-mis   { background: #f3e0ff; color: #6f42c1; border: 1px solid #d6acf0; }
+        .p-inv   { background: #f6f8fa; color: #6a737d;  border: 1px solid #d1d5da; }
+
+        .sc-good { color: #22863a; } .sc-med { color: #0366d6; }
+        .sc-low  { color: #b08800; } .sc-bad { color: #cb2431; }
+        .sc-na   { color: #6f42c1; }
+
+        .ftag {
+            font-size: 10px; font-weight: 600; padding: 1px 6px;
+            border-radius: 3px; margin-left: 4px; white-space: nowrap;
+            display: inline-block; vertical-align: middle;
+        }
+        .ftag-mis   { background: #f3e0ff; color: #6f42c1; }
+        .ftag-break { background: #fff8c5; color: #735c0f; }
+        .ftag-gap   { background: #dbeafe; color: #1d4ed8; }
+        .ftag-near  { background: #fff8c5; color: #735c0f; }
+
+        tr.detail-row td { padding: 0; }
+        .detail-panel { background: #f6f8fa; border-top: 1px solid #e1e4e8; }
+
+        .det-hd {
+            background: #24292e; color: #fff;
+            padding: 10px 16px; display: flex; align-items: center;
+            gap: 12px; font-size: 13px; flex-wrap: wrap;
+        }
+        .det-hd-name  { font-weight: 700; }
+        .det-hd-score { font-family: monospace; font-size: 15px; font-weight: 700; }
+        .det-hd-thresh { font-size: 11px; color: rgba(255,255,255,.5); }
+
+        .url-bar {
+            display: flex; align-items: center; gap: 6px;
+            background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2);
+            border-radius: 4px; padding: 5px 10px;
+            font-family: monospace; font-size: 11px; color: rgba(255,255,255,.8);
+            max-width: 480px; overflow: hidden; margin-left: auto; flex-shrink: 0;
+        }
+        .url-bar-icon { opacity: .6; flex-shrink: 0; }
+        .url-bar-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .url-bar-btn {
+            background: none; border: none; cursor: pointer;
+            color: rgba(255,255,255,.7); font-size: 12px;
+            padding: 1px 5px; border-radius: 3px; flex-shrink: 0;
+        }
+        .url-bar-btn:hover { color: #fff; background: rgba(255,255,255,.15); }
+
+        .url-kv-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .url-kv-link { font-family: monospace; font-size: 12px; color: #0366d6; text-decoration: none; word-break: break-all; }
+        .url-kv-link:hover { text-decoration: underline; }
+        .url-kv-actions { display: flex; gap: 4px; flex-shrink: 0; }
+
+        table.kv { width: 100%; border-collapse: collapse; }
+        table.kv tr { border-bottom: 1px solid #e1e4e8; }
+        table.kv tr:last-child { border-bottom: none; }
+        table.kv tr:nth-child(even) td { background: #fafbfc; }
+        table.kv td { padding: 9px 16px; font-size: 13px; vertical-align: top; }
+        table.kv td.k { font-weight: 600; color: #24292e; width: 190px; white-space: nowrap; }
+        table.kv td.v { color: #444d56; }
+        .kv-sec td { background: #eaecef !important; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: #6a737d; padding: 5px 16px; }
+
+        .sk-list { display: flex; flex-wrap: wrap; gap: 4px; }
+        .sk { font-size: 11px; padding: 2px 7px; border-radius: 3px; font-weight: 500; font-family: monospace; }
+        .sk-y { background: #dcffe4; color: #22863a; border: 1px solid #a2ddb8; }
+        .sk-n { background: #ffeef0; color: #cb2431; border: 1px solid #ffc5cb; }
+
+        .reasons { list-style: none; padding: 0; margin: 0; }
+        .reasons li { padding: 2px 0 2px 14px; position: relative; font-size: 12px; color: #735c0f; }
+        .reasons li::before { content: "›"; position: absolute; left: 0; color: #b08800; font-weight: 700; }
+
+        input[type="checkbox"] { accent-color: #0366d6; width: 13px; height: 13px; cursor: pointer; }
+
+        #cmpBar {
+            display: none; position: fixed; bottom: 0; left: 0; right: 0;
+            background: #24292e; padding: 12px 24px; z-index: 100;
+            align-items: center; gap: 12px; box-shadow: 0 -4px 16px rgba(0,0,0,.2);
+        }
+        #cmpBar.show { display: flex; }
+        #cmpBar .ci { flex: 1; font-size: 13px; color: #fff; font-weight: 500; }
+        #cmpBar .ci small { color: rgba(255,255,255,.5); font-size: 11px; display: block; }
+        .btn-cmp { background: #0366d6; color: #fff; border: none; border-radius: 4px; padding: 7px 16px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer; }
+        .btn-clr { background: none; border: 1px solid rgba(255,255,255,.25); border-radius: 4px; padding: 7px 12px; font-size: 12px; font-family: inherit; color: rgba(255,255,255,.7); cursor: pointer; }
+
+        #cmpModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 200; align-items: flex-start; justify-content: center; padding: 36px 20px; }
+        #cmpModal.open { display: flex; }
+        .modal-box { background: #fff; border-radius: 6px; box-shadow: 0 20px 60px rgba(0,0,0,.25); width: 100%; max-width: 900px; max-height: 88vh; overflow: auto; }
+        .modal-hd { padding: 14px 18px; border-bottom: 1px solid #e1e4e8; display: flex; align-items: center; justify-content: space-between; font-size: 15px; font-weight: 700; position: sticky; top: 0; background: #fff; z-index: 1; }
+        .modal-hd button { background: none; border: none; font-size: 20px; cursor: pointer; color: #6a737d; }
+        .modal-body { padding: 18px; overflow-x: auto; }
+        table.cmp { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        table.cmp th { background: #f6f8fa; padding: 8px 12px; border: 1px solid #e1e4e8; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; color: #6a737d; text-align: left; }
+        table.cmp td { padding: 8px 12px; border: 1px solid #e1e4e8; vertical-align: top; }
+        table.cmp tr:nth-child(even) td { background: #f6f8fa; }
+        table.cmp td.rl { font-weight: 600; color: #6a737d; white-space: nowrap; font-size: 11px; }
+
+        .loading-ov { display: none; position: fixed; inset: 0; background: rgba(255,255,255,.88); z-index: 999; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+        .loading-ov.on { display: flex; }
+        .spinner { width: 34px; height: 34px; border: 3px solid #e1e4e8; border-top-color: #0366d6; border-radius: 50%; animation: spin .7s linear infinite; }
+        @@keyframes spin { to { transform: rotate(360deg); } }
+        .loading-ov p { font-size: 14px; font-weight: 500; color: #444d56; }
+
+        .fresher-badge {
+            display: inline-flex; align-items: center; gap: 5px;
+            background: #dbeafe; color: #1d4ed8; border: 1px solid #93c5fd;
+            border-radius: 12px; font-size: 10px; font-weight: 700;
+            padding: 2px 9px; text-transform: uppercase; letter-spacing: .4px;
+            vertical-align: middle; margin-left: 8px;
+        }
+        .v-na { color: #9ca3af; font-style: italic; font-size: 12px; }
+
+        footer { text-align: center; padding: 22px; font-size: 11px; color: #6a737d; border-top: 1px solid #e1e4e8; margin-top: 8px; }
+
+        @@media (max-width: 900px) {
+            .split-wrap { grid-template-columns: 1fr; }
+            .left-panel { height: auto; position: static; border-right: none; border-bottom: 1px solid #d1d5da; }
+            .db-list { max-height: 240px; }
+        }
+        @@media (max-width: 720px) {
+            .form-row { grid-template-columns: 1fr; }
+            table.rt thead th:nth-child(n+5) { display: none; }
+            table.rt tbody td:nth-child(n+5) { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="loading-ov" id="loadingOv">
+    <div class="spinner"></div>
+    <p>Analysing resumes — please wait…</p>
+</div>
+
+<div class="topbar">
+    <div class="topbar-logo">RM</div>
+    <h1>Resume Matcher</h1>
+    <span class="topbar-right">AI-Powered HR Screening</span>
+</div>
+
+<div class="split-wrap">
+
+    <!-- ══════════════════════════════════════════════════════════════
+         LEFT PANEL — DB Resumes
+    ══════════════════════════════════════════════════════════════ -->
+    <div class="left-panel">
+        <div class="left-panel-hd">
+            <h2>📋 Candidate Pool <span style="font-size:11px;font-weight:400;color:#6a737d;margin-left:4px;">(@Model.DbResumes.Count)</span></h2>
+            <p>Drag any card into the upload zone to add it to analysis</p>
+        </div>
+        <div class="db-search">
+            <input type="text" id="dbSearch" placeholder="🔍  Search by name or file…" oninput="filterDbCards(this.value)" />
+        </div>
+        <div class="db-list" id="dbList">
+            @if (Model.DbResumes.Count == 0)
+            {
+                <div class="db-empty">
+                    <div class="db-empty-icon">📭</div>
+                    <div>No resumes in the database yet.</div>
+                    <div style="margin-top:4px;font-size:10px;">Submit the enquiry form to add candidates.</div>
+                </div>
+            }
+            else
+            {
+                foreach (var r in Model.DbResumes)
+                {
+                    <div class="db-card"
+                         draggable="true"
+                         id="dbcard-@r.Id"
+                         data-id="@r.Id"
+                         data-name="@r.Name"
+                         data-file="@r.ResumeFileName"
+                         data-ct="@r.ResumeContentType"
+                         ondragstart="dbDragStart(event, this)"
+                         ondragend="dbDragEnd(this)">
+                        <div class="db-card-name">@r.Name</div>
+                        <div class="db-card-file" title="@r.ResumeFileName">📄 @r.ResumeFileName</div>
+                        <div class="db-card-meta">@r.Email</div>
+                        <div class="db-card-drag-hint">⠿ Drag to upload zone</div>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════
+         RIGHT PANEL — Form + Results
+    ══════════════════════════════════════════════════════════════ -->
+    <div class="right-panel">
+
+        @if (!string.IsNullOrEmpty(Model.ErrorMsg))
+        {
+            <div class="alert-err">⚠ @Model.ErrorMsg</div>
+        }
+
+        <!-- INPUT CARD -->
+        <div class="card">
+            <div class="card-title">📄 Job Description &amp; Resume Upload</div>
+            <div class="card-body">
+                <form asp-action="Analyze" asp-controller="ResumeMatcher"
+                      method="post" enctype="multipart/form-data" id="matchForm">
+
+                    <div class="form-row">
+                        <div>
+                            <label class="form-label">Job Description <span class="req">*</span></label>
+                            <textarea name="JdText" rows="8"
+                                      placeholder="Paste the full job description here…"
+                                      required>@Model.JdText</textarea>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:14px;">
+                            <div>
+                                <label class="form-label">Match Threshold (%)</label>
+                                <input type="number" name="Threshold" min="1" max="100" value="@Model.Threshold" />
+                                <div class="hint">
+                                    Resumes scoring above this % are marked Matched. Default: 40<br />
+                                    Score bands: Good ≥60% | Medium 50–59% | Low 40–49% | Not Matched &lt;40%
+                                </div>
+                            </div>
+                            <div>
+                                <label class="form-label">
+                                    Upload Resumes
+                                    <span class="req">*</span>
+                                    <span style="font-weight:400;color:#6a737d;font-size:10.5px;margin-left:4px;">PDF / DOCX / TXT · or drag from left panel</span>
+                                </label>
+                                <div class="file-zone" id="fileDrop"
+                                     ondragover="zoneDragOver(event)"
+                                     ondragleave="zoneDragLeave(event)"
+                                     ondrop="zoneDrop(event)">
+                                    <input type="file" name="Resumes" id="resumeFiles"
+                                           accept=".pdf,.docx,.txt" multiple />
+                                    <div class="file-zone-icon">📂</div>
+                                    <div class="file-zone-text">
+                                        <strong>Click to browse</strong> or drag &amp; drop<br />
+                                    </div>
+                                    <div class="file-zone-sub">PDF · DOCX · TXT · Multiple files · Or drag cards from left</div>
+                                    <div id="fileNames" class="file-chips"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hidden inputs for DB resumes dragged in -->
+                    <div id="dbHiddenInputs"></div>
+
+                    <button type="submit" id="submitBtn" class="btn-primary">
+                        🔍 Analyse Resumes
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- RESULTS -->
+        @if (Model.ApiResult != null)
+        {
+            var api = Model.ApiResult;
+            var results = api.Results.OrderByDescending(x => x.RawScore).ToList();
+
+            <div class="summary-strip">
+                <div class="s-tile t-total"><div class="sv">@api.Total</div><div class="sl">Total</div></div>
+                <div class="s-tile t-match"><div class="sv">@api.Matched</div><div class="sl">Matched</div></div>
+                <div class="s-tile t-no"><div class="sv">@api.NotMatched</div><div class="sl">Not Matched</div></div>
+                @if (api.NearMisses > 0) { <div class="s-tile t-near"><div class="sv">@api.NearMisses</div><div class="sl">Near Miss</div></div> }
+                @if (api.WrongProfiles > 0) { <div class="s-tile t-mis"><div class="sv">@api.WrongProfiles</div><div class="sl">Wrong Profile</div></div> }
+                @if (api.DomainMismatches > 0) { <div class="s-tile t-mis"><div class="sv">@api.DomainMismatches</div><div class="sl">Domain Mismatch</div></div> }
+            </div>
+
+            <div class="filter-bar">
+                <div class="fg"><label>Type</label><select id="fType"><option value="">All</option><option>Fresher</option><option>Experienced</option></select></div>
+                <div class="fg"><label>Status</label><select id="fStatus"><option value="">All</option><option value="MATCHED">Matched</option><option value="NOT MATCHED">Not Matched</option><option value="DOMAIN MISMATCH">Domain Mismatch</option></select></div>
+                <div class="fg"><label>Min Score (%)</label><input type="number" id="fMinScore" min="0" max="100" placeholder="0" style="width:72px;" /></div>
+                <div class="fg"><label>Location</label><input type="text" id="fLocation" placeholder="e.g. Chennai" style="width:120px;" /></div>
+                <button class="btn-ghost" onclick="resetFilters()">↺ Reset</button>
+            </div>
+
+            <div class="table-wrap">
+                <table class="rt" id="resultsTable">
+                    <thead>
+                        <tr>
+                            <th style="width:32px;"></th>
+                            <th>Resume File</th><th>Candidate</th><th>Type</th>
+                            <th>Score</th><th>Status</th><th>Experience</th>
+                            <th>Domain</th><th>Locations</th><th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in results.Select((r, i) => new { r, i }))
+                        {
+                            var res = item.r;
+                            var idx = item.i;
+
+                            bool isErr = res.Error != null;
+                            bool isInvalid = !isErr && (
+                                string.Equals(res.Status, "INVALID DOCUMENT", StringComparison.OrdinalIgnoreCase) ||
+                                string.Equals(res.Tier, "⚠️ Invalid Document", StringComparison.OrdinalIgnoreCase) ||
+                                (res.Name == "N/A" && res.Experience == "N/A" && res.CandidateType == "N/A")
+                            );
+                            bool isFresher = !isInvalid && !isErr &&
+                                res.CandidateType?.Equals("Fresher", StringComparison.OrdinalIgnoreCase) == true;
+                            bool isDomainMis = res.DomainMismatch || res.WrongProfile;
+                            bool isActuallyMatched = !isDomainMis && !isInvalid && !isErr && res.NumericScore >= api.Threshold;
+
+                            string scoreClass = isInvalid || res.IsScoreSuppressed ? "sc-na"
+                                : res.NumericScore >= 60 ? "sc-good"
+                                : res.NumericScore >= 50 ? "sc-med"
+                                : res.NumericScore >= 40 ? "sc-low" : "sc-bad";
+
+                            string pillCls = isInvalid ? "p-inv" : isDomainMis ? "p-mis"
+                                : res.NearMiss ? "p-near" : isActuallyMatched ? "p-match" : "p-no";
+
+                            string pillTxt = isInvalid ? "Invalid" : isErr ? "Error"
+                                : isDomainMis ? "Domain Mismatch" : res.NearMiss ? "Near Miss"
+                                : isActuallyMatched ? "Matched" : "Not Matched";
+
+                            string dataType   = isFresher ? "Fresher" : "Experienced";
+                            string dataStatus = isInvalid ? "INVALID" : isDomainMis ? "DOMAIN MISMATCH"
+                                : isActuallyMatched ? "MATCHED" : "NOT MATCHED";
+                            double dataScore  = isInvalid ? 0 : res.NumericScore;
+                            string dataLoc    = res.Locations ?? "";
+
+                            string viewUrl     = res.PublicUrl;
+                            string dlUrl       = Url.Action("DownloadResume", "ResumeMatcher", new { savedFileName = res.SavedFileName, originalName = res.File }) ?? "#";
+                            string fullViewUrl = $"{Context.Request.Scheme}://{Context.Request.Host}{viewUrl}";
+
+                            var co = new {
+                                name = res.Name, score = isInvalid ? "N/A" : (res.IsScoreSuppressed ? "N/A" : res.NumericScore.ToString("F1") + "%"),
+                                status = dataStatus, type = dataType, exp = res.Experience, domain = res.Domain,
+                                tier = res.Tier, locs = res.Locations, companies = res.CompanyCount,
+                                careerBreak = res.CareerBreak ? res.CareerBreakDetail : "None",
+                                empGap = res.EmploymentGap ? res.EmploymentGapDetail : "None",
+                                matched = string.Join(", ", res.MatchedSkills ?? new List<string>()),
+                                missing = string.Join(", ", res.MissingSkills ?? new List<string>()),
+                                file = res.File, viewUrl = fullViewUrl
+                            };
+                            string coJson = System.Text.Json.JsonSerializer.Serialize(co);
+
+                            <tr class="main-row" id="row-@idx"
+                                data-type="@dataType" data-status="@dataStatus"
+                                data-score="@dataScore" data-loc="@dataLoc">
+                                <td style="padding-left:12px;">
+                                    <input type="checkbox" class="cmp-cb" data-idx="@idx"
+                                           data-json="@System.Net.WebUtility.HtmlEncode(coJson)"
+                                           onchange="toggleCmp(this)" />
+                                </td>
+                                <td class="td-file" title="@res.File">
+                                    @res.File
+                                    @if (res.NearMiss) { <span class="ftag ftag-near">near miss</span> }
+                                </td>
+                                <td class="td-name">@(res.Name == "Name Not Found" ? "—" : res.Name)</td>
+                                <td style="color:#6a737d;">@(isFresher ? "Fresher" : "Experienced")</td>
+                                <td class="td-score @scoreClass">
+                                    @if (isInvalid || isErr) { <text>—</text> }
+                                    else if (res.IsScoreSuppressed) { <text>N/A</text> }
+                                    else { @res.NumericScore.ToString("F1")<text>%</text> }
+                                </td>
+                                <td><span class="pill @pillCls">@pillTxt</span></td>
+                                <td style="color:#6a737d;">@(string.IsNullOrWhiteSpace(res.Experience) || res.Experience == "Not determinable" ? "—" : res.Experience)</td>
+                                <td>
+                                    @res.Domain
+                                    @if (isDomainMis) { <span class="ftag ftag-mis">mismatch</span> }
+                                    @if (!isFresher && res.CareerBreak) { <span class="ftag ftag-break">career break</span> }
+                                    @if (isFresher && res.EmploymentGap) { <span class="ftag ftag-gap">emp. gap</span> }
+                                </td>
+                                <td style="color:#6a737d;">@(string.IsNullOrWhiteSpace(res.Locations) || res.Locations == "Not mentioned" ? "—" : res.Locations)</td>
+                                <td>
+                                    <div style="display:flex;gap:3px;align-items:center;">
+                                        <a class="ib dl" href="@dlUrl" title="Download" download>⬇</a>
+                                        <a class="ib lk" href="@viewUrl" title="Open" target="_blank" rel="noopener">↗</a>
+                                        <button class="ib cp" title="Copy URL" onclick="copyUrl('@fullViewUrl',this)">⎘</button>
+                                        <button class="ib" title="View details" onclick="toggleDetail('det-@idx',this)">▼</button>
+                                    </div>
+                                </td>
+                            </tr>
+
+                            <tr class="detail-row" id="det-@idx" style="display:none;">
+                                <td colspan="10">
+                                    <div class="detail-panel">
+                                        @if (isInvalid)
+                                        {
+                                            <div class="det-hd"><span class="det-hd-name">@res.File</span><span class="pill p-inv">Invalid Document</span></div>
+                                            <div style="padding:12px 16px;font-size:13px;color:#6a737d;">⚠ Could not parse as resume.@if (!string.IsNullOrWhiteSpace(res.TierDescription)) { <text> — @res.TierDescription</text> }</div>
+                                        }
+                                        else if (isErr)
+                                        {
+                                            <div class="det-hd"><span class="det-hd-name">@res.File</span><span class="pill p-no">Error</span></div>
+                                            <div style="padding:12px 16px;font-size:13px;color:#cb2431;">✕ @res.Error</div>
+                                        }
+                                        else if (isFresher)
+                                        {
+                                            string detPillClsF = isDomainMis ? "p-mis" : isActuallyMatched ? "p-match" : "p-no";
+                                            string detPillTxtF = isDomainMis ? "Domain Mismatch" : isActuallyMatched ? "Matched" : "Not Matched";
+                                            <div class="det-hd">
+                                                <span class="det-hd-name">RESUME MATCHING REPORT</span>
+                                                <span class="fresher-badge">🎓 Fresher</span>
+                                                <span style="color:rgba(255,255,255,.35)">|</span>
+                                                <span class="det-hd-thresh">Threshold: @api.Threshold%</span>
+                                                <span class="det-hd-score @scoreClass">@(res.IsScoreSuppressed ? "N/A" : res.NumericScore.ToString("F1") + "%")</span>
+                                                <span class="pill @detPillClsF">@detPillTxtF</span>
+                                                <div class="url-bar">
+                                                    <span class="url-bar-icon">🔗</span>
+                                                    <span class="url-bar-text" title="@fullViewUrl">@fullViewUrl</span>
+                                                    <button class="url-bar-btn" onclick="copyUrl('@fullViewUrl',this)">⎘</button>
+                                                    <a class="url-bar-btn" href="@viewUrl" target="_blank" rel="noopener" style="text-decoration:none;">↗</a>
+                                                </div>
+                                            </div>
+                                            <table class="kv">
+                                                <tr class="kv-sec"><td colspan="2">Resume File</td></tr>
+                                                <tr><td class="k">Original Filename</td><td class="v" style="font-family:monospace;font-size:12px;">@res.File</td></tr>
+                                                <tr><td class="k">Resume URL</td><td class="v"><div class="url-kv-row"><a class="url-kv-link" href="@viewUrl" target="_blank">@fullViewUrl</a><div class="url-kv-actions"><button class="ib cp" onclick="copyUrl('@fullViewUrl',this)">⎘</button><a class="ib lk" href="@viewUrl" target="_blank">↗</a><a class="ib dl" href="@dlUrl" download>⬇</a></div></div></td></tr>
+                                                <tr class="kv-sec"><td colspan="2">Candidate Info</td></tr>
+                                                <tr><td class="k">Name</td><td class="v">@(string.IsNullOrWhiteSpace(res.Name)||res.Name=="Name Not Found"?"<span class='v-na'>Not mentioned</span>":res.Name)</td></tr>
+                                                <tr><td class="k">Type</td><td class="v"><span class="pill" style="background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;">Fresher</span></td></tr>
+                                                <tr><td class="k">Education</td><td class="v">@(!string.IsNullOrWhiteSpace(res.Education)&&res.Education!="Not mentioned"?res.Education:"<span class='v-na'>Not mentioned</span>")</td></tr>
+                                                <tr><td class="k">Match Score</td><td class="v @scoreClass" style="font-weight:700;font-family:monospace;font-size:14px;">@(res.IsScoreSuppressed?"N/A (domain mismatch)":res.NumericScore.ToString("F1")+"%")</td></tr>
+                                                <tr><td class="k">Status</td><td class="v"><span class="pill @detPillClsF">@detPillTxtF</span><span style="font-size:11px;color:#6a737d;margin-left:6px;">@res.NumericScore.ToString("F1")% vs threshold @api.Threshold% — @(isActuallyMatched?"above ✓":isDomainMis?"domain mismatch":"below ✗")</span></td></tr>
+                                                <tr class="kv-sec"><td colspan="2">Practical Experience</td></tr>
+                                                <tr><td class="k">Internship</td><td class="v">@(!string.IsNullOrWhiteSpace(res.Internship)&&res.Internship!="Not mentioned"?res.Internship:"<span class='v-na'>Not mentioned</span>")</td></tr>
+                                                <tr><td class="k">Projects</td><td class="v">@(!string.IsNullOrWhiteSpace(res.Projects)&&res.Projects!="Not mentioned"?res.Projects:"<span class='v-na'>Not mentioned</span>")</td></tr>
+                                                @if ((res.MatchedSkills?.Count > 0 || res.MissingSkills?.Count > 0) && !isDomainMis)
+                                                {
+                                                    <tr class="kv-sec"><td colspan="2">Skills Analysis</td></tr>
+                                                    <tr><td class="k">Matched</td><td class="v"><div class="sk-list">@foreach(var sk in res.MatchedSkills?.Take(14)??new List<string>()){<span class="sk sk-y">@sk</span>}</div></td></tr>
+                                                    <tr><td class="k">Missing</td><td class="v"><div class="sk-list">@foreach(var sk in res.MissingSkills?.Take(14)??new List<string>()){<span class="sk sk-n">@sk</span>}</div></td></tr>
+                                                }
+                                                <tr class="kv-sec"><td colspan="2">Additional Info</td></tr>
+                                                <tr><td class="k">Staying Location</td><td class="v">@(string.IsNullOrWhiteSpace(res.StayingLocation)||res.StayingLocation=="Not mentioned"?"<span class='v-na'>Not mentioned</span>":res.StayingLocation)</td></tr>
+                                                <tr><td class="k">Employment Gap</td><td class="v">@(res.EmploymentGap?"<span style='color:#0366d6;font-weight:600;'>⚠ "+res.EmploymentGapDetail+"</span>":"<span style='color:#22863a;'>No employment gap detected</span>")</td></tr>
+                                                @if (isDomainMis) {
+                                                    <tr class="kv-sec"><td colspan="2">Domain Mismatch</td></tr>
+                                                    <tr><td class="k">JD Requires</td><td class="v" style="color:#cb2431;font-weight:600;">@res.JdDomain</td></tr>
+                                                    <tr><td class="k">Candidate Domain</td><td class="v" style="color:#cb2431;">@res.Domain — not suitable.</td></tr>
+                                                }
+                                            </table>
+                                        }
+                                        else
+                                        {
+                                            string detPillCls = isDomainMis ? "p-mis" : isActuallyMatched ? "p-match" : "p-no";
+                                            string detPillTxt = isDomainMis ? "Domain Mismatch" : isActuallyMatched ? "Matched" : "Not Matched";
+                                            <div class="det-hd">
+                                                <span class="det-hd-name">RESUME MATCHING REPORT</span>
+                                                <span style="color:rgba(255,255,255,.35)">|</span>
+                                                <span class="det-hd-thresh">Threshold: @api.Threshold%</span>
+                                                <span class="det-hd-score @scoreClass">@(res.IsScoreSuppressed?"N/A":res.NumericScore.ToString("F1")+"%")</span>
+                                                <span class="pill @detPillCls">@detPillTxt</span>
+                                                <div class="url-bar">
+                                                    <span class="url-bar-icon">🔗</span>
+                                                    <span class="url-bar-text">@fullViewUrl</span>
+                                                    <button class="url-bar-btn" onclick="copyUrl('@fullViewUrl',this)">⎘</button>
+                                                    <a class="url-bar-btn" href="@viewUrl" target="_blank" style="text-decoration:none;">↗</a>
+                                                </div>
+                                            </div>
+                                            <table class="kv">
+                                                <tr class="kv-sec"><td colspan="2">Resume File</td></tr>
+                                                <tr><td class="k">Original Filename</td><td class="v" style="font-family:monospace;font-size:12px;">@res.File</td></tr>
+                                                <tr><td class="k">Resume URL</td><td class="v"><div class="url-kv-row"><a class="url-kv-link" href="@viewUrl" target="_blank">@fullViewUrl</a><div class="url-kv-actions"><button class="ib cp" onclick="copyUrl('@fullViewUrl',this)">⎘</button><a class="ib lk" href="@viewUrl" target="_blank">↗</a><a class="ib dl" href="@dlUrl" download>⬇</a></div></div></td></tr>
+                                                <tr class="kv-sec"><td colspan="2">Candidate Info</td></tr>
+                                                <tr><td class="k">Candidate</td><td class="v">@res.Name</td></tr>
+                                                <tr><td class="k">Type</td><td class="v">Experienced</td></tr>
+                                                <tr><td class="k">Experience</td><td class="v">@(string.IsNullOrWhiteSpace(res.Experience)||res.Experience=="Not determinable"?"Not determinable":res.Experience)</td></tr>
+                                                <tr><td class="k">Match Score</td><td class="v @scoreClass" style="font-weight:700;font-family:monospace;font-size:14px;">@(res.IsScoreSuppressed?"N/A (domain mismatch)":res.NumericScore.ToString("F1")+"%")</td></tr>
+                                                <tr><td class="k">Status vs Threshold</td><td class="v"><span class="pill @detPillCls">@detPillTxt</span><span style="font-size:11px;color:#6a737d;margin-left:6px;">@res.NumericScore.ToString("F1")% vs @api.Threshold% — @(isActuallyMatched?"above ✓":isDomainMis?"domain mismatch":"below ✗")</span></td></tr>
+                                                <tr><td class="k">JD Domain</td><td class="v">@res.JdDomain</td></tr>
+                                                <tr><td class="k">Resume Domain</td><td class="v">@res.Domain@if(isDomainMis){<span style="color:#cb2431;font-size:11px;font-weight:600;"> (mismatch)</span>}</td></tr>
+                                                <tr><td class="k">Career Break</td><td class="v">@(res.CareerBreak?"<span style='color:#b08800;font-weight:600;'>⚠ "+res.CareerBreakDetail+"</span>":"<span style='color:#22863a;'>No career break detected</span>")</td></tr>
+                                                <tr><td class="k">Employment Gap</td><td class="v">@(res.EmploymentGap?"<span style='color:#0366d6;font-weight:600;'>⚠ "+res.EmploymentGapDetail+"</span>":"<span style='color:#22863a;'>No employment gap detected</span>")</td></tr>
+                                                <tr><td class="k">Work Locations</td><td class="v">@(string.IsNullOrWhiteSpace(res.Locations)||res.Locations=="Not mentioned"?"Not mentioned":res.Locations)</td></tr>
+                                                <tr><td class="k">Companies</td><td class="v">@(res.CompanyCount==0?"Not detected":res.CompanyCount+" "+(res.CompanyCount==1?"company":"companies")+(res.CompanyCountEstimated?" (estimated)":""))</td></tr>
+                                                @if ((res.MatchedSkills?.Count > 0 || res.MissingSkills?.Count > 0) && !isDomainMis)
+                                                {
+                                                    <tr class="kv-sec"><td colspan="2">Skill Analysis</td></tr>
+                                                    <tr><td class="k">Matched Skills</td><td class="v"><div class="sk-list">@foreach(var sk in res.MatchedSkills?.Take(14)??new List<string>()){<span class="sk sk-y">@sk</span>}</div></td></tr>
+                                                    <tr><td class="k">Missing Skills</td><td class="v"><div class="sk-list">@foreach(var sk in res.MissingSkills?.Take(14)??new List<string>()){<span class="sk sk-n">@sk</span>}</div></td></tr>
+                                                }
+                                                @if (isDomainMis) {
+                                                    <tr class="kv-sec"><td colspan="2">Domain Mismatch</td></tr>
+                                                    <tr><td class="k">JD Requires</td><td class="v" style="color:#cb2431;font-weight:600;">@res.JdDomain</td></tr>
+                                                    <tr><td class="k">Candidate Domain</td><td class="v" style="color:#cb2431;">@res.Domain — not suitable.</td></tr>
+                                                }
+                                            </table>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <footer>© 2026 Resume Matcher · AI-Powered Resume Screening</footer>
+    </div>
+</div>
+
+<!-- COMPARE BAR -->
+<div id="cmpBar">
+    <div class="ci">
+        <strong id="cmpCount">0 resumes selected</strong>
+        <small>Select up to 5 candidates to compare side-by-side</small>
+    </div>
+    <button class="btn-clr" onclick="clearCmp()">✕ Clear</button>
+    <button class="btn-cmp" onclick="openCmpModal()">⚖ Compare Selected</button>
+</div>
+
+<!-- COMPARE MODAL -->
+<div id="cmpModal">
+    <div class="modal-box">
+        <div class="modal-hd">⚖ Candidate Comparison<button onclick="closeCmpModal()">×</button></div>
+        <div class="modal-body" id="cmpBody"></div>
+    </div>
+</div>
+
+<script>
+    // ── File input → chips ─────────────────────────────────────────────────
+    const fileInput   = document.getElementById('resumeFiles');
+    const fileChips   = document.getElementById('fileNames');
+    const dbHidden    = document.getElementById('dbHiddenInputs');
+
+    // Tracks files selected via normal file input
+    let selectedFiles = new DataTransfer();
+
+    // Tracks DB resumes dragged in: { id, name, fileName, contentType }
+    let dbSelectedResumes = {};
+
+    fileInput?.addEventListener('change', function () {
+        for (const f of this.files) {
+            selectedFiles.items.add(f);
+        }
+        fileInput.files = selectedFiles.files;
+        renderChips();
+    });
+
+    function renderChips() {
+        fileChips.innerHTML = '';
+        // Normal files
+        for (let i = 0; i < selectedFiles.files.length; i++) {
+            const f = selectedFiles.files[i];
+            const chip = makeChip(f.name, false, () => removeFile(i));
+            fileChips.appendChild(chip);
+        }
+        // DB files
+        for (const [id, r] of Object.entries(dbSelectedResumes)) {
+            const chip = makeChip(r.name + ' — ' + r.fileName, true, () => removeDbFile(id));
+            fileChips.appendChild(chip);
+        }
+    }
+
+    function makeChip(label, isDb, onRemove) {
+        const chip = document.createElement('span');
+        chip.className = 'file-chip' + (isDb ? ' db-chip' : '');
+        chip.innerHTML = (isDb ? '🗄 ' : '📄 ') + label +
+            ' <button class="file-chip-remove" type="button">✕</button>';
+        chip.querySelector('.file-chip-remove').onclick = onRemove;
+        return chip;
+    }
+
+    function removeFile(idx) {
+        const dt = new DataTransfer();
+        for (let i = 0; i < selectedFiles.files.length; i++) {
+            if (i !== idx) dt.items.add(selectedFiles.files[i]);
+        }
+        selectedFiles = dt;
+        fileInput.files = selectedFiles.files;
+        renderChips();
+    }
+
+    function removeDbFile(id) {
+        delete dbSelectedResumes[id];
+        renderHiddenInputs();
+        renderChips();
+    }
+
+    function renderHiddenInputs() {
+        dbHidden.innerHTML = '';
+        for (const [id] of Object.entries(dbSelectedResumes)) {
+            const inp = document.createElement('input');
+            inp.type  = 'hidden';
+            inp.name  = 'DbResumeIds';
+            inp.value = id;
+            dbHidden.appendChild(inp);
+        }
+    }
+
+    // ── Drag from left panel ───────────────────────────────────────────────
+    let dragData = null;
+
+    function dbDragStart(e, card) {
+        dragData = {
+            id:          card.dataset.id,
+            name:        card.dataset.name,
+            fileName:    card.dataset.file,
+            contentType: card.dataset.ct
+        };
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'copy';
+    }
+
+    function dbDragEnd(card) {
+        card.classList.remove('dragging');
+    }
+
+    function zoneDragOver(e) {
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        document.getElementById('fileDrop').classList.add('drag-over');
+    }
+
+    function zoneDragLeave(e) {
+        document.getElementById('fileDrop').classList.remove('drag-over');
+    }
+
+    function zoneDrop(e) {
+        e.preventDefault();
+        document.getElementById('fileDrop').classList.remove('drag-over');
+
+        if (!dragData) return; // nothing from left panel
+
+        const { id, name, fileName, contentType } = dragData;
+        dragData = null;
+
+        if (dbSelectedResumes[id]) return; // already added
+
+        dbSelectedResumes[id] = { id, name, fileName, contentType };
+        renderHiddenInputs();
+        renderChips();
+    }
+
+    // ── Form submit: fetch DB resume bytes and inject as real files ────────
+    document.getElementById('matchForm')?.addEventListener('submit', async function (e) {
+        const dbIds = Object.keys(dbSelectedResumes);
+
+        if (dbIds.length === 0 && selectedFiles.files.length === 0) {
+            alert('Please add at least one resume — either upload a file or drag from the candidate pool.');
+            e.preventDefault();
+            return;
+        }
+
+        if (dbIds.length > 0) {
+            e.preventDefault(); // hold submission while we fetch blobs
+
+            document.getElementById('submitBtn').disabled = true;
+            document.getElementById('loadingOv').classList.add('on');
+
+            try {
+                const dt = new DataTransfer();
+                // Keep existing file-input files
+                for (let i = 0; i < selectedFiles.files.length; i++) {
+                    dt.items.add(selectedFiles.files[i]);
+                }
+                // Fetch each DB resume as a Blob
+                for (const [id, r] of Object.entries(dbSelectedResumes)) {
+                    const resp = await fetch(`/ResumeMatcher/ServeDbResume?id=${id}`);
+                    if (!resp.ok) { console.warn('Could not fetch DB resume', id); continue; }
+                    const blob = await resp.blob();
+                    const file = new File([blob], r.fileName, { type: r.contentType });
+                    dt.items.add(file);
+                }
+                fileInput.files = dt.files;
+                dbHidden.innerHTML = ''; // clear hidden inputs — files are now in input
+                this.submit();
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loadingOv').classList.remove('on');
+                document.getElementById('submitBtn').disabled = false;
+                alert('Error fetching resumes from database: ' + err.message);
+            }
+            return;
+        }
+
+        // Normal submit (no DB resumes)
+        document.getElementById('submitBtn').disabled = true;
+        document.getElementById('loadingOv').classList.add('on');
+    });
+
+    // ── DB search filter ───────────────────────────────────────────────────
+    function filterDbCards(q) {
+        q = q.toLowerCase();
+        document.querySelectorAll('.db-card').forEach(card => {
+            const name = card.dataset.name.toLowerCase();
+            const file = card.dataset.file.toLowerCase();
+            card.style.display = (!q || name.includes(q) || file.includes(q)) ? '' : 'none';
+        });
+    }
+
+    // ── Result table helpers ───────────────────────────────────────────────
+    function toggleDetail(id, btn) {
+        const row = document.getElementById(id);
+        if (!row) return;
+        const show = row.style.display === 'none';
+        row.style.display = show ? '' : 'none';
+        btn.textContent = show ? '▲' : '▼';
+    }
+
+    function copyUrl(url, btn) {
+        navigator.clipboard.writeText(url).then(() => {
+            const o = btn.innerHTML; btn.innerHTML = '✓'; btn.style.color = '#22863a';
+            setTimeout(() => { btn.innerHTML = o; btn.style.color = ''; }, 1500);
+        }).catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = url; document.body.appendChild(ta); ta.select();
+            document.execCommand('copy'); document.body.removeChild(ta);
+        });
+    }
+
+    const selected = {};
+    function toggleCmp(cb) {
+        const idx = cb.dataset.idx, data = JSON.parse(cb.dataset.json);
+        const row = document.getElementById('row-' + idx);
+        if (cb.checked) {
+            if (Object.keys(selected).length >= 5) { alert('Maximum 5 resumes.'); cb.checked = false; return; }
+            selected[idx] = data; row?.classList.add('row-sel');
+        } else { delete selected[idx]; row?.classList.remove('row-sel'); }
+        updateCmpBar();
+    }
+    function updateCmpBar() {
+        const n = Object.keys(selected).length;
+        document.getElementById('cmpCount').textContent = n + ' resume' + (n !== 1 ? 's' : '') + ' selected';
+        document.getElementById('cmpBar').classList.toggle('show', n >= 2);
+    }
+    function clearCmp() {
+        document.querySelectorAll('.cmp-cb').forEach(cb => {
+            cb.checked = false; document.getElementById('row-' + cb.dataset.idx)?.classList.remove('row-sel');
+        });
+        for (const k in selected) delete selected[k]; updateCmpBar();
+    }
+    function openCmpModal() {
+        const cands = Object.values(selected);
+        if (cands.length < 2) { alert('Select at least 2.'); return; }
+        const fields = [
+            ['Name',c=>c.name],['File',c=>c.file],['Score',c=>c.score],
+            ['Status',c=>c.status],['Type',c=>c.type],['Experience',c=>c.exp],
+            ['Domain',c=>c.domain],['Tier',c=>c.tier],['Locations',c=>c.locs||'—'],
+            ['Companies',c=>c.companies||'—'],['Career Break',c=>c.careerBreak],
+            ['Emp. Gap',c=>c.empGap],
+            ['Matched Skills',c=>c.matched||'—'],['Missing Skills',c=>c.missing||'—'],
+            ['Resume URL',c=>`<a href="${c.viewUrl}" target="_blank" style="color:#0366d6;font-size:11px;word-break:break-all;">${c.viewUrl}</a>`],
+        ];
+        let html = '<table class="cmp"><thead><tr><th>Field</th>';
+        cands.forEach(c => { html += `<th>${c.name||c.file}</th>`; });
+        html += '</tr></thead><tbody>';
+        fields.forEach(([label, fn]) => {
+            html += `<tr><td class="rl">${label}</td>`;
+            cands.forEach(c => { html += `<td>${fn(c)||'—'}</td>`; });
+            html += '</tr>';
+        });
+        html += '</tbody></table>';
+        document.getElementById('cmpBody').innerHTML = html;
+        document.getElementById('cmpModal').classList.add('open');
+    }
+    function closeCmpModal() { document.getElementById('cmpModal').classList.remove('open'); }
+    document.getElementById('cmpModal')?.addEventListener('click', e => {
+        if (e.target === document.getElementById('cmpModal')) closeCmpModal();
+    });
+
+    function applyFilters() {
+        const fType   = (document.getElementById('fType')?.value||'').toLowerCase();
+        const fStatus = (document.getElementById('fStatus')?.value||'').toLowerCase();
+        const fMin    = parseFloat(document.getElementById('fMinScore')?.value)||0;
+        const fLoc    = (document.getElementById('fLocation')?.value||'').toLowerCase().trim();
+        document.querySelectorAll('#resultsTable tbody tr[id^="row-"]').forEach(row => {
+            const type = (row.dataset.type||'').toLowerCase(), status = (row.dataset.status||'').toLowerCase();
+            const score = parseFloat(row.dataset.score)||0, loc = (row.dataset.loc||'').toLowerCase();
+            let show = true;
+            if (fType   && !type.includes(fType))     show = false;
+            if (fStatus && !status.includes(fStatus)) show = false;
+            if (fMin    && score < fMin)               show = false;
+            if (fLoc    && !loc.includes(fLoc))        show = false;
+            const det = document.getElementById('det-'+row.id.replace('row-',''));
+            row.style.display = show ? '' : 'none';
+            if (det && !show) det.style.display = 'none';
+        });
+    }
+    function resetFilters() {
+        ['fType','fStatus','fMinScore','fLocation'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+        applyFilters();
+    }
+    ['fType','fStatus','fMinScore','fLocation'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', applyFilters);
+        document.getElementById(id)?.addEventListener('change', applyFilters);
+    });
+</script>
+</body>
+</html>

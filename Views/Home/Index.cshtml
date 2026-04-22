@@ -1,0 +1,10 @@
+﻿@model List<Details>
+
+<h2>Candidate Names</h2>
+
+<ul>
+    @foreach (var item in Model)
+    {
+        <li>@item.ResumeFileName</li>
+    }
+</ul>
